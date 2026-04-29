@@ -1,0 +1,246 @@
+{
+  "info": {
+    "name": "CollabDocs API - Evaluator Ready",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Full Postman collection covering CollabDocs users, workspaces, documents, comments, tags, and audit logs. Run in order."
+  },
+  "variable": [
+    {"key": "base_url", "value": "http://127.0.0.1:8000/api"},
+    {"key": "admin_access", "value": ""},
+    {"key": "editor_access", "value": ""},
+    {"key": "viewer_access", "value": ""},
+    {"key": "workspace_id", "value": ""},
+    {"key": "document_id", "value": ""},
+    {"key": "tag_id", "value": ""},
+    {"key": "comment_id", "value": ""},
+    {"key": "editor_user_id", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "01 Health Check",
+          "request": {"method": "GET", "url": "{{base_url}}/health/"}
+        },
+        {
+          "name": "02 Register New User",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"postmanuser\",\n  \"email\": \"postman@example.com\",\n  \"password\": \"postman12345\",\n  \"first_name\": \"Postman\",\n  \"last_name\": \"User\"\n}"},
+            "url": "{{base_url}}/auth/register/"
+          }
+        },
+        {
+          "name": "03 Login Admin",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('admin_access', json.access);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"admin\",\n  \"password\": \"admin12345\"\n}"},
+            "url": "{{base_url}}/auth/login/"
+          }
+        },
+        {
+          "name": "04 Login Editor",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('editor_access', json.access);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"editor\",\n  \"password\": \"editor12345\"\n}"},
+            "url": "{{base_url}}/auth/login/"
+          }
+        },
+        {
+          "name": "05 Login Viewer",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('viewer_access', json.access);"]}}],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"username\": \"viewer\",\n  \"password\": \"viewer12345\"\n}"},
+            "url": "{{base_url}}/auth/login/"
+          }
+        },
+        {
+          "name": "06 Current User",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/users/me/"}
+        },
+        {
+          "name": "07 List Users Search Editor",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "const results = json.results || json;", "const editor = results.find(u => u.username === 'editor');", "if (editor) pm.collectionVariables.set('editor_user_id', editor.id);"]}}],
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/users/?q=editor"}
+        }
+      ]
+    },
+    {
+      "name": "Workspaces",
+      "item": [
+        {
+          "name": "08 Create Workspace Atomic Owner Admin",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('workspace_id', json.id);"]}}],
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"Evaluator Workspace\",\n  \"description\": \"Workspace created from Postman to prove atomic owner membership.\"\n}"},
+            "url": "{{base_url}}/workspaces/"
+          }
+        },
+        {
+          "name": "09 List Workspaces With Filters",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/workspaces/?q=Evaluator&is_active=true"}
+        },
+        {
+          "name": "10 Add Editor Member",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"user_id\": {{editor_user_id}},\n  \"role\": \"editor\"\n}"},
+            "url": "{{base_url}}/workspaces/{{workspace_id}}/add-member/"
+          }
+        },
+        {
+          "name": "11 Duplicate Member Returns 409",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"user_id\": {{editor_user_id}},\n  \"role\": \"viewer\"\n}"},
+            "url": "{{base_url}}/workspaces/{{workspace_id}}/add-member/"
+          }
+        },
+        {
+          "name": "12 Invite Collaborator",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"email\": \"new.collaborator@example.com\",\n  \"role\": \"viewer\"\n}"},
+            "url": "{{base_url}}/workspaces/{{workspace_id}}/invite/"
+          }
+        },
+        {
+          "name": "13 Workspace Stats Aggregation",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/workspaces/{{workspace_id}}/stats/"}
+        }
+      ]
+    },
+    {
+      "name": "Tags",
+      "item": [
+        {
+          "name": "14 Create Tag",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('tag_id', json.id);"]}}],
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"name\": \"evaluation\",\n  \"color\": \"blue\"\n}"},
+            "url": "{{base_url}}/tags/"
+          }
+        },
+        {
+          "name": "15 Tag Stats Aggregation",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/tags/stats/"}
+        }
+      ]
+    },
+    {
+      "name": "Documents",
+      "item": [
+        {
+          "name": "16 Create Document Creates Version And AuditLog",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('document_id', json.id);"]}}],
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"workspace\": \"{{workspace_id}}\",\n  \"title\": \"Evaluator Document\",\n  \"content\": \"This document proves atomic versioning, audit logging, and tag attachment.\",\n  \"status\": \"draft\",\n  \"tag_ids\": [\"{{tag_id}}\"]\n}"},
+            "url": "{{base_url}}/documents/"
+          }
+        },
+        {
+          "name": "17 Update Document Creates New Version And AuditLog",
+          "request": {
+            "method": "PATCH",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"title\": \"Evaluator Document Updated\",\n  \"content\": \"Updated content should create version 2 and an AuditLog updated entry.\",\n  \"status\": \"review\"\n}"},
+            "url": "{{base_url}}/documents/{{document_id}}/"
+          }
+        },
+        {
+          "name": "18 Document Versions",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/documents/{{document_id}}/versions/"}
+        },
+        {
+          "name": "19 Document List Q Object Search",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/documents/?q=version&status=draft,review&tag=evaluation"}
+        },
+        {
+          "name": "20 Document Summary Aggregation",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/documents/summary/"}
+        },
+        {
+          "name": "21 Atomic Rollback Invalid Tag",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"workspace\": \"{{workspace_id}}\",\n  \"title\": \"Rollback Proof Doc\",\n  \"content\": \"This should not persist because the tag id is invalid.\",\n  \"status\": \"draft\",\n  \"tag_ids\": [\"11111111-1111-1111-1111-111111111111\"]\n}"},
+            "url": "{{base_url}}/documents/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Comments",
+      "item": [
+        {
+          "name": "22 Create Comment",
+          "event": [{"listen": "test", "script": {"exec": ["const json = pm.response.json();", "pm.collectionVariables.set('comment_id', json.id);"]}}],
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"document\": \"{{document_id}}\",\n  \"body\": \"This is a top-level review comment.\"\n}"},
+            "url": "{{base_url}}/comments/"
+          }
+        },
+        {
+          "name": "23 Create Reply",
+          "request": {
+            "method": "POST",
+            "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]},
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {"mode": "raw", "raw": "{\n  \"document\": \"{{document_id}}\",\n  \"parent\": \"{{comment_id}}\",\n  \"body\": \"This is a threaded reply.\"\n}"},
+            "url": "{{base_url}}/comments/"
+          }
+        },
+        {
+          "name": "24 Get Replies",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/comments/{{comment_id}}/replies/"}
+        },
+        {
+          "name": "25 Resolve Comment",
+          "request": {"method": "POST", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/comments/{{comment_id}}/resolve/"}
+        }
+      ]
+    },
+    {
+      "name": "Audit Logs",
+      "item": [
+        {
+          "name": "26 List Audit Logs Document",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/audit-logs/?model_name=Document"}
+        },
+        {
+          "name": "27 Audit Summary Aggregation",
+          "request": {"method": "GET", "auth": {"type": "bearer", "bearer": [{"key": "token", "value": "{{admin_access}}", "type": "string"}]}, "url": "{{base_url}}/audit-logs/summary/"}
+        }
+      ]
+    }
+  ]
+}
